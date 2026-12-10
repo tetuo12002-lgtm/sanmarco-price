@@ -39,6 +39,10 @@
   .chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);
     border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}
   .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+  .days{padding-bottom:0}
+  .days[hidden]{display:none}
+  .days .chip{border-radius:10px;font-weight:700;padding:6px 11px}
+  .days .chip small{font-weight:400;font-size:11px;margin-left:3px;opacity:.85}
   @media (prefers-color-scheme: dark){ .chip[aria-pressed="true"]{color:#10160f} }
   main{padding:8px 16px 40px;max-width:720px;margin:0 auto}
   section{margin-top:18px}
@@ -117,6 +121,7 @@
     <button id="clear" type="button" aria-label="クリア">×</button>
   </label>
   <div class="notice" id="notice" hidden></div>
+  <div class="chips days" id="days" hidden></div>
   <div class="chips" id="chips"></div>
 </div>
 <main id="list"></main>
@@ -138,6 +143,7 @@
   // ?t=nae で開くと「花苗・鉢物」タブから表示する
   var state = { q: "", cat: "", tab: /[?&]t=nae\b/.test(location.search) ? "nae" : "kiri" };
   var data = null, prices = null, nae = null;
+  var days = [], KIRI_DAYS = 14;   // 切花は入荷日ごとに2週間分（kiri-hist.js ＋ 最新の data.js）
   var NAE_DAYS = 21;   // 花苗は直近3週間の入荷を表示
 
   // 花苗の名前に含まれる言葉 → 育て方ページ（care.html?id=）。上から順に探す
@@ -174,10 +180,10 @@
     for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
     return a;
   }
-  function unlock(){
+  function unlock(enc){
     var v = storedKey();
-    if (!v || !data.enc || !window.crypto || !crypto.subtle) return Promise.resolve(null);
-    var raw = b64(data.enc);
+    if (!v || !enc || !window.crypto || !crypto.subtle) return Promise.resolve(null);
+    var raw = b64(enc);
     return crypto.subtle.importKey("raw", b64(v.k), "AES-CBC", false, ["decrypt"])
       .then(function(key){ return crypto.subtle.decrypt({ name: "AES-CBC", iv: raw.slice(0, 16) }, key, raw.slice(16)); })
       .then(function(buf){ return JSON.parse(new TextDecoder().decode(buf)); })
@@ -342,16 +348,53 @@
     if (state.tab === "nae") {
       $("updated").textContent = nae.length ? "ここ3週間の入荷　全" + nae.length + "品" : "ここ3週間の入荷";
     } else {
-      $("updated").textContent = data.updated + " 更新　全" + data.items.length + "品";
+      $("updated").textContent = (data.d ? dayLabel(data.d) : data.updated + " 更新") + "　全" + data.items.length + "品";
     }
   }
+
+  // ===== 切花の入荷日 =====
+  function ymd(dt){ return dt.getFullYear() + "-" + ("0" + (dt.getMonth() + 1)).slice(-2) + "-" + ("0" + dt.getDate()).slice(-2); }
+  function dayOf(p){
+    var m = String(p.updated || "").match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+    return m ? m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2) : "";
+  }
+  function loadDays(){
+    var map = {}, cut = ymd(new Date(Date.now() - KIRI_DAYS * 864e5));
+    (window.KIRI_HIST || []).forEach(function(p){ if (p && p.d && p.items) map[p.d] = p; });
+    var cur = window.PRICE_DATA, d = dayOf(cur);
+    if (d) { cur.d = d; map[d] = cur; }      // 最新の data.js がいちばん正しい
+    var list = Object.keys(map).filter(function(k){ return k >= cut || k === d; }).sort().reverse()
+      .map(function(k){ return map[k]; });
+    return list.length ? list : [cur];
+  }
+  function renderDays(){
+    var box = $("days");
+    box.hidden = state.tab !== "kiri" || days.length < 2;
+    box.innerHTML = days.map(function(p, i){
+      var lb = p.d ? (+p.d.slice(5, 7)) + "/" + (+p.d.slice(8, 10)) + "（" + "日月火水木金土".charAt(new Date(+p.d.slice(0, 4), +p.d.slice(5, 7) - 1, +p.d.slice(8, 10)).getDay()) + "）" : p.updated;
+      return '<button class="chip" data-i="' + i + '" aria-pressed="' + (p === data ? "true" : "false") + '">' + esc(lb) +
+        (i === 0 ? '<small>最新</small>' : '') + '</button>';
+    }).join("");
+  }
+  function setDay(i){
+    var p = days[i]; if (!p || p === data) return;
+    unlock(p.enc).then(function(pr){
+      // 昔の日だけ鍵が合わないとき（鍵を変えた前の日）は、その日の価格を出さないだけにする
+      if (pr === "bad" && prices && prices !== "bad") pr = [];
+      data = p; prices = pr; state.cat = ""; state.q = ""; $("q").value = ""; $("clear").style.display = "none";
+      renderDays(); showUpdated(); renderChips(); render(); showNotice(); scrollTo({ top: 0 });
+    });
+  }
+  $("days").addEventListener("click", function(e){
+    var b = e.target.closest(".chip"); if (b) setDay(+b.getAttribute("data-i"));
+  });
 
   function setTab(t){
     state.tab = t; state.cat = ""; state.q = ""; $("q").value = ""; $("clear").style.display = "none";
     $("q").placeholder = t === "nae" ? "苗の名前で探す" : "花の名前・色で探す";
     [].forEach.call(document.querySelectorAll(".tab"), function(b){ b.setAttribute("aria-selected", b.getAttribute("data-t") === t ? "true" : "false"); });
     history.replaceState(null, "", location.pathname + (t === "nae" ? "?t=nae" : ""));
-    showUpdated(); renderChips(); render(); showNotice(); scrollTo({ top: 0 });
+    showUpdated(); renderDays(); renderChips(); render(); showNotice(); scrollTo({ top: 0 });
   }
 
   document.querySelector(".tabs").addEventListener("click", function(e){
@@ -382,12 +425,13 @@
       document.body.appendChild(s);
     });
   }
-  Promise.all([load("data.js"), load("nae.js"), load("flowers.js")]).then(function(r){
+  Promise.all([load("data.js"), load("nae.js"), load("flowers.js"), load("kiri-hist.js")]).then(function(r){
     if (!r[0]) { $("updated").textContent = "データを読み込めませんでした"; return; }
-    data = window.PRICE_DATA;
+    days = loadDays();
+    data = days[0];
     nae = loadNae();
     setTab(state.tab);
-    unlock().then(function(p){
+    unlock(data.enc).then(function(p){
       prices = p;
       if (p && state.tab === "kiri") render();
       showNotice();
