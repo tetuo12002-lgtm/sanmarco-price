@@ -247,7 +247,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
             電話で注文・相談する <span class="sub-num">011-662-8125</span>
           </a>
-          <a class="btn" id="dForm" href="https://sunmarco.xsrv.jp/wp/%e3%81%94%e6%b3%a8%e6%96%87%e3%83%95%e3%82%a9%e3%83%bc%e3%83%a0/" target="_blank" rel="noopener">ご注文フォームで注文・相談する</a>
+          <a class="btn" id="dForm" href="https://sunmarco.xsrv.jp/wp/%e3%81%94%e6%b3%a8%e6%96%87%e3%83%95%e3%82%a9%e3%83%bc%e3%83%a0/" target="_blank" rel="noopener">この作例でご注文フォームへ</a>
           <a class="btn" id="dInsta" href="#" target="_blank" rel="noopener">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.5" fill="currentColor"/></svg>
             Instagramで見る
@@ -504,8 +504,14 @@ function showDetail(no){
   document.getElementById("dType").textContent = r.type;
   document.getElementById("dDate").hidden = true;
   document.getElementById("dBody").textContent = r.body;
-  document.getElementById("dGuide").innerHTML = "お電話の際は <strong>「"+r.no+"番のような感じで」</strong> とお伝えください。番号を控えておくとスムーズです。";
+  document.getElementById("dGuide").innerHTML = "お電話の際は <strong>「"+r.no+"番のような感じで」</strong> とお伝えください。番号を控えておくとスムーズです。<br>下の「ご注文フォーム」から送るときは、番号が自動で入ります。";
   document.getElementById("dInsta").href = r.url;
+  /* 12/12：注文フォームへ、作例番号と用途を入れて開く */
+  var fp = {"お供え":"お供え・お悔やみ","開店・周年祝い":"お祝い（開店・開業・発表会など）","誕生日":"お誕生日","結婚・ブーケ":"お祝い（開店・開業・発表会など）","スタンド花":"お供え・お悔やみ"}[r.type];
+  var fs = r.type==="花束" ? "花束" : r.type==="スタンド花" ? "おまかせ" : "アレンジメント";
+  var prm = new URLSearchParams({style: fs, memo: "【作例集より】" + r.no + " のような感じで"});
+  if (fp) prm.set("purpose", fp);
+  document.getElementById("dForm").href = FORM_URL + "?" + prm.toString();
   document.getElementById("detailCount").textContent = "作例 " + (idx+1) + " / " + list.length + " 件";
   document.title = r.no + " | アレンジメント作例集 | フィオーレ・サンマルコ";
 
@@ -551,6 +557,8 @@ document.getElementById("q").addEventListener("input", function(){
 });
 
 /* ---------- init ---------- */
+/* 12/12：注文ガイドなどから ?type=お供え のように来たら、その種類で絞り込んで開く */
+(function(){ var t = new URLSearchParams(location.search).get("type"); if (t && TYPES.indexOf(t) >= 0) state.type = t; })();
 render();
 route();
 </script>
