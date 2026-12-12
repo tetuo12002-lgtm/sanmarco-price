@@ -102,6 +102,27 @@
   .order input[type=date]::-webkit-date-and-time-value{text-align:left}
   .order{overflow:hidden}
   footer{text-align:center;font-size:11.5px;color:var(--sub);padding:0 16px 32px}
+  /* 12/12：ご希望日のカレンダー（1週間以内＝ピンク、繁忙期＝オレンジ） */
+  .gcal{margin:8px 0 0;user-select:none}
+  .gcal-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}
+  .gcal-head b{font-size:16px}
+  .gcal-head button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 14px;font-size:15px}
+  .gcal-head button:disabled{opacity:.3}
+  .gcal table{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed}
+  .gcal th{font-weight:400;font-size:12px;color:var(--sub);padding:2px 0}
+  .gcal td{text-align:center;padding:6px 0 4px;border-radius:8px;line-height:1.15;vertical-align:top;height:40px;font-size:15px}
+  .gcal td small{display:block;font-size:10px;font-weight:700}
+  .gcal .ok{background:var(--card);border:1px solid var(--line);cursor:pointer}
+  .gcal .tel{background:#fbdde3;color:#8c1822;cursor:pointer}
+  .gcal .busy{background:#fde9cf;color:#8a4b00;cursor:pointer}
+  .gcal .past{color:var(--sub);opacity:.5}
+  .gcal .sun{color:#c0392b}.gcal .sat{color:#2c6fb7}
+  .gcal .tel.sun,.gcal .tel.sat{color:#8c1822}.gcal .busy.sun,.gcal .busy.sat{color:#8a4b00}
+  .gcal .sel{outline:3px solid var(--accent);outline-offset:-1px;font-weight:700}
+  .gcal .ok.sel{background:var(--accent);color:var(--on-accent)}
+  .gcal-legend{font-size:12px;margin:6px 0 0;line-height:1.9;color:var(--sub)}
+  .gcal-legend span{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin:0 4px 0 8px}
+  .gcal-note{font-size:13px;margin:6px 0 0;color:var(--mark);font-weight:700}
 </style>
 </head>
 <body>
@@ -458,7 +479,7 @@ function render(step){
         <tr><th>色</th><td>${esc(cs[state.c])}</td></tr></table>
         ${typeof state.b==="number" && photosFor(state.b).length ? `<div class="ref"><img src="photos/${esc(photosFor(state.b)[0])}" alt="参考写真">${photoNo(photosFor(state.b)[0]) ? `<div><span class="refno">写真 No.${photoNo(photosFor(state.b)[0])}</span></div>` : ""}${sizeHtml(photosFor(state.b)[0])}<small>参考にした写真</small></div>` : ""}</div>
       ${WEB && state.sc==="sougi" ? sougiBox() : WEB ? `<div class="order"><b>📅 お届け・お受け取りのご希望日は？</b>
-        <input type="date" id="wantDate" oninput="orderNext()" onchange="orderNext()">
+        <input type="hidden" id="wantDate"><p class="gcal-note">ピンクの日（今日から1週間以内）は、お電話でのご注文になります。</p><div class="gcal" id="gcal">${calHtml()}</div>
         <div id="orderNext"><p class="hint" style="margin:8px 0 0">日にちを選ぶと、ご注文の方法をご案内します。</p></div></div>` : ""}
       ${sc ? `<div class="note"><b>${esc(sc.ico)} ${esc(sc.name)}のポイント</b><ul>${sc.tips.filter(n => !(WEB && state.sc==="sougi" && n.includes("持込料"))).map(n => `<li>${esc(n)}</li>`).join("")}</ul></div>` : ""}
       ${notes.length ? `<div class="note"><b>${esc(pName())}で知っておくと安心なこと</b><ul>${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul></div>` : ""}
@@ -594,6 +615,29 @@ function orderNext(){
     </div>
     <p class="hint" style="margin:8px 0 0">お返事がないときは、お手数ですがお電話ください。</p>`;
 }
+
+/* 12/12：ご希望日のカレンダー。スマホ標準の日付選びは日ごとに色を変えられないので、自前で出す。
+   1週間以内（ORDER_DAYS）＝ピンク「電話」、繁忙期（STOP）＝オレンジ「電話」、選べる日＝白。押すと orderNext() が案内を出す */
+let calView = null;
+function calHtml(){
+  const t = new Date(), today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  if(!calView) calView = new Date(today.getFullYear(), today.getMonth(), 1);
+  const ok = new Date(today); ok.setDate(ok.getDate() + ORDER_DAYS);
+  const y = calView.getFullYear(), m = calView.getMonth(), first = new Date(y, m, 1).getDay(), days = new Date(y, m+1, 0).getDate();
+  const cur = y*12+m, base = today.getFullYear()*12+today.getMonth();
+  const sel = (document.getElementById("wantDate") || {}).value || "";
+  let h = `<div class="gcal-head"><button type="button" onclick="calMove(-1)" ${cur<=base?"disabled":""}>＜</button><b>${y}年${m+1}月</b><button type="button" onclick="calMove(1)" ${cur>=base+5?"disabled":""}>＞</button></div><table><tr>`
+    + WD.map((w,i) => `<th class="${i===0?"sun":i===6?"sat":""}">${w}</th>`).join("") + "</tr><tr>" + "<td></td>".repeat(first);
+  for(let d=1; d<=days; d++){
+    const dt = new Date(y, m, d), v = ymd(dt), dw = dt.getDay();
+    const k = dt < today ? "past" : dt < ok ? "tel" : stopOf(v) ? "busy" : "ok";
+    h += `<td class="${k}${dw===0?" sun":dw===6?" sat":""}${v===sel?" sel":""}"${k!=="past"?` onclick="calPick('${v}')"`:""}>${d}${k==="tel"||k==="busy"?"<small>電話</small>":""}</td>`;
+    if(dw===6 && d<days) h += "</tr><tr>";
+  }
+  return h + `</tr></table><div class="gcal-legend"><span style="background:var(--card);border:1px solid var(--line);margin-left:0"></span>選べる日<span style="background:#fbdde3"></span>1週間以内（お電話で）<span style="background:#fde9cf"></span>繁忙期（お電話で）</div>`;
+}
+function calMove(n){ calView = new Date(calView.getFullYear(), calView.getMonth()+n, 1); document.getElementById("gcal").innerHTML = calHtml(); }
+function calPick(v){ document.getElementById("wantDate").value = v; document.getElementById("gcal").innerHTML = calHtml(); orderNext(); }
 
 function extras(){
   return `<h2>お店の情報</h2>
