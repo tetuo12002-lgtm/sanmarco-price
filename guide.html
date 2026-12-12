@@ -282,7 +282,7 @@ const STAND = [{n:"1段", zei:15000, b:16500}, {n:"2段", zei:20000, b:22000}];
 function budgetText(){
   if(typeof state.b!=="number") return "相談したい";
   if(state.s==="stand"){ const x = STAND.find(x => x.b===state.b); if(x) return `${x.n} ${yen(x.zei)}（税別）＝${yen(x.b)}（税込）`; }
-  return yen(state.b)+"くらい";
+  return yen(state.b)+"（税別）くらい";
 }
 function popular(p, s){
   if(s==="hanataba") return [3000];
@@ -304,9 +304,9 @@ const COLORS = {
 
 /* 用途ごとの気をつけること */
 const NOTES = {
-  sonae: ["白や淡い色が中心になります（四十九日を過ぎたら色を入れることもあります）","トゲのある花や香りの強い花は控えるのが一般的です","名札（立札）を付けられます。贈り主のお名前をお伝えください","札幌市内（定山渓を除く）へ配達できます。3,300円（税込）から、西区は配達無料"],
+  sonae: ["白や淡い色が中心になります（四十九日を過ぎたら色を入れることもあります）","トゲのある花や香りの強い花は控えるのが一般的です","名札（立札）を付けられます。贈り主のお名前をお伝えください","札幌市内（定山渓を除く）へ配達できます。3,000円（税別）から、西区は配達無料"],
   mimai: ["鉢植えは「根付く＝寝付く」として避けるのが一般的です","香りの強い花・花粉が落ちる花は控えめにします","病院によっては生花を持ち込めないことがあります。事前にご確認ください","そのまま飾れるアレンジが喜ばれます"],
-  oiwai: ["開店・開業祝いには名札（立札）を付けられます","メッセージカードもご用意できます","札幌市内（定山渓を除く）へ配達できます。3,300円（税込）から、西区は配達無料"],
+  oiwai: ["開店・開業祝いには名札（立札）を付けられます","メッセージカードもご用意できます","札幌市内（定山渓を除く）へ配達できます。3,000円（税別）から、西区は配達無料"],
   gift:  ["メッセージカードもご用意できます","渡すまで時間があるときはお伝えください。水を含ませてお包みします"],
   jitaku:["お好きな花を1本から選べます","ご予算を伝えていただければ、その金額でまとめます"],
 };
@@ -431,7 +431,7 @@ function render(step){
   if(step===4){
     const pop = popular(state.p, state.s);
     const list = state.p==="sonae" ? BUDGETS.filter(b => b>=2000 && b<=20000) : BUDGETS;
-    app.innerHTML = `<h2>④ ご予算は？</h2><p class="hint">${budgetRange(state.p)}<br>金額に合わせてお作りします（税込）。</p>
+    app.innerHTML = `<h2>④ ご予算は？</h2><p class="hint">${budgetRange(state.p)}<br>金額は税別です。金額に合わせてお作りします。</p>
       <div class="opts grid2">${list.map(b => `
         <button class="opt" onclick="pickBudget(${b})"><b>${yen(b)}</b>${pop.includes(b)?'<span class="tag">よく選ばれる</span>':""}${photosFor(b).length?'<span class="cam">📷 写真あり</span>':""}</button>`).join("")}
         <button class="opt" onclick="state.b='相談';go(5)"><b>相談したい</b></button></div>
@@ -547,7 +547,9 @@ function formParams(date){
   const purpose = {oiwai: (sc && sc.id==="tanjou") ? "お誕生日" : "お祝い（開店・開業・発表会など）",
     gift:"プレゼント・記念日", sonae:"お供え・お悔やみ", mimai:"お見舞い", jitaku:"ご自宅用"}[state.p] || "その他";
   const style = {hanataba:"花束", arrange:"アレンジメント", hachi:"鉢花", omakase:"おまかせ"}[state.s] || "おまかせ";
-  const b = state.b, FORM_BUDGETS = [3000,4000,5000,7000,10000,15000];   // フォームにない金額（1,000円など）は「相談」にして、メモに本当の金額を書く
+  // 12/12：フォームのご予算は税別。スタンド花は state.b が税込なので、税別（zei）を渡す
+  const st = state.s==="stand" ? STAND.find(x => x.b===state.b) : null;
+  const b = st ? st.zei : state.b, FORM_BUDGETS = [3000,4000,5000,7000,10000,15000];   // フォームにない金額（1,000円など）は「相談」にして、メモに本当の金額を書く
   const budget = typeof b!=="number" ? "相談して決めたい"
     : b>=20000 ? "20,000円以上"
     : FORM_BUDGETS.includes(b) ? yen(b) : "相談して決めたい";
@@ -619,7 +621,7 @@ function extras(){
       <li>お作りするのに、花束は20分前後・アレンジは30分前後かかります（混み合っているときはもう少しかかる場合があります）。ご予約いただくと、待たずにお受け取りいただけます</li></ul></div></details>
     <details><summary>配達</summary><div class="body"><ul>
       <li>札幌市内へお届けします（定山渓は除きます）</li>
-      <li>ご注文は <b>3,300円（税込）</b> から承ります</li>
+      <li>ご注文は <b>3,000円（税別）</b> から承ります</li>
       <li>配達料：<b>西区は無料</b>、そのほかの区は <b>500円（税込）</b></li></ul></div></details>
     <details><summary>お支払い方法</summary><div class="body">
       <ul><li>現金</li><li>クレジットカード</li><li>Airペイ</li><li>QUICPay（クイックペイ）</li></ul></div></details>`;
