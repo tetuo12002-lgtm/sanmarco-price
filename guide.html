@@ -519,7 +519,10 @@ function sougiBox(){
    ご希望日が「今日から3日後」以降 → メール（注文フォームを公開したらフォームも）
    それより前 → お電話 */
 const ORDER_DAYS = 3;                                  // 何日後からメール・フォームで受けるか
-const WEB_START = "2027-01-09";                       // 12/12追加：年末の繁忙期のため、ご希望日がこの日より前はネットで受けない（お電話）。過ぎたら自然に無効
+// 12/12追加：ネット注文を止める時期（毎年）。この間のご希望日はお電話へ。WordPressの注文フォーム（ページ872）の STOP とそろえる
+const STOP = [["12-01","12-31","年末年始（12月1日〜1月8日）"], ["01-01","01-08","年末年始（12月1日〜1月8日）"],
+  ["05-01","05-31","母の日の前（5月1日〜31日）"], ["08-07","08-16","お盆（8月7日〜16日）"]];
+function stopOf(v){ const md = v.slice(5); const s = STOP.find(([a,b]) => md >= a && md <= b); return s ? s[2] : ""; }
 const ORDER_MAIL = "chumon@sunmarco.xsrv.jp";           // メールの送り先
 const ORDER_FORM_URL = "https://sunmarco.xsrv.jp/wp/%e3%81%94%e6%b3%a8%e6%96%87%e3%83%95%e3%82%a9%e3%83%bc%e3%83%a0/";                             // 注文フォームを公開したら、そのページのURLを入れる（空ならメールだけ）
 const WD = ["日","月","火","水","木","金","土"];
@@ -559,9 +562,9 @@ function orderNext(){
   const t = new Date(), today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
   const ok = new Date(today); ok.setDate(ok.getDate() + ORDER_DAYS);
   if(date < today){ box.innerHTML = `<p class="hint" style="margin:8px 0 0;color:var(--mark)">過ぎた日にちです。日にちを選び直してください。</p>`; return; }
-  if(v < WEB_START && date >= ok){
+  if(stopOf(v) && date >= ok){
     box.innerHTML = `<div class="note wait"><b>📞 ${jpDate(date)}のご注文は、お電話でお願いします</b>
-      年末の繁忙期のため、ネットでのご注文は<b style="display:inline">ご希望日が1月9日以降</b>のものだけ承っています。お電話では、上のメモ（写真があれば写真の番号も）をお伝えください。</div>
+      ${stopOf(v)}は繁忙期のため、ネットでのご注文はお休みしています。お電話では、上のメモ（写真があれば写真の番号も）をお伝えください。</div>
       <div class="links"><a class="link" href="tel:0116628125"><span class="ico">📞</span><span><b>011-662-8125</b><small>タップで電話がかかります（9:15〜18:00）</small></span></a></div>`;
     return;
   }
